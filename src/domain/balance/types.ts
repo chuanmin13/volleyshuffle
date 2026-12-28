@@ -23,7 +23,7 @@ export interface BalanceInput {
 
 export interface BalanceSuccess {
   ok: true;
-  /** 甲、乙、丙隊。 */
+  /** 三張名單，抽籤後才有 A/B/C。 */
   teams: Slot[][];
   femaleSpread: number;
   vacancySpread: number;

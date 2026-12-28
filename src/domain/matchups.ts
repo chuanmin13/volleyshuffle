@@ -19,6 +19,12 @@ export function getMatchup(setNo: SetNo, scores: RoundScores): Matchup | null {
   return { home: 'C', away: (setNo === 2) === aWon ? 'A' : 'B' };
 }
 
+/** 還沒填比分、要先完成的前面局次；可以填這一局時為 null。 */
+export function getBlockingSet(setNo: SetNo, scores: RoundScores): SetNo | null {
+  const index = scores.slice(0, setNo - 1).findIndex((score) => score === null);
+  return index === -1 ? null : ((index + 1) as SetNo);
+}
+
 export type SaveScoreResult =
   | { ok: true; scores: RoundScores }
   | { ok: false; reason: 'INVALID_SCORE' | 'SET_NOT_READY' | 'WINNER_CHANGED' };

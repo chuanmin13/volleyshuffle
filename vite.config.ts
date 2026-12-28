@@ -1,7 +1,8 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [react()],
-  test: { include: ['src/**/*.test.ts'], testTimeout: 60_000 },
+  plugins: [react(), tailwindcss()],
+  test: { include: ['src/**/*.test.ts', 'supabase/tests/**/*.test.ts'], testTimeout: 60_000 },
 });

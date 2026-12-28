@@ -4,7 +4,7 @@
 
 - GitHub repo：`volleyshuffle`
 - 網址：`volleyshuffle.<你的網域>`
-- 使用情境：球場邊、手機直式、單手操作
+- 使用情境：球場邊單手操作，手機直式優先，支援平板與桌面（RWD）
 
 ## 1. 名詞
 
@@ -14,7 +14,7 @@
 | 活動 | `game` | 某一天的一次開場，編號在場內遞增 |
 | 輪 | `round` | 一次分隊，打三局。預設一天三輪 |
 | 局 | `set` | 兩隊對戰一次 |
-| 甲乙丙 | `draft_team` 1、2、3 | 抽籤前的暫時隊名 |
+| 名單 | `draft_team` 1、2、3 | 抽籤前的隊伍。只供程式區分，畫面不顯示編號或隊名 |
 | ABC | `label` | 抽籤後的正式隊名 |
 | 補位 | `game_player_id = null` | 沒有登記球員的位置 |
 
@@ -58,11 +58,13 @@ TypeScript 型別把一局命名為 `GameSet`，避免和內建的 `Set` 撞名�
 
 | 角色 | 登入 | 可以做什麼 |
 |---|---|---|
-| 擁有者 | Google | 全部，包含管理副主揪、重設分享碼 |
-| 副主揪 | Google | 開活動、分隊、抽籤、記分 |
+| 擁有者（主揪） | Google | 全部，包含邀請與移除副主揪、刪除活動 |
+| 副主揪 | Google | 管理球員、開活動、分隊、抽籤、記分、結束與重新開啟活動 |
 | 球員 | 免登入 | 用分享連結查看隊伍、比分、排行 |
 
-場的 ID 只是網址的一部分，不是密碼。球員的連結使用另一組隨機分享碼，外流時可以重設。
+場的 ID 只是網址的一部分，不是密碼。球員的連結使用另一組隨機分享碼，外流時可以重設（唯讀頁暫緩，還沒實作）。
+
+副主揪用邀請連結加入：主揪產生連結傳給對方，對方用 Google 登入後接受。連結 7 天內有效、只能使用一次，重新產生會讓舊連結失效。
 
 ## 4. 網址
 
@@ -73,7 +75,8 @@ TypeScript 型別把一局命名為 `GameSet`，避免和內建的 `Set` 撞名�
 | `/groups/new` | 建立場 |
 | `/g/:slug` | 場首頁：開活動、歷史活動 |
 | `/g/:slug/players` | 常用球員 |
-| `/g/:slug/settings` | 場名、副主揪、分享碼 |
+| `/g/:slug/settings` | 管理成員：名單、邀請與移除副主揪 |
+| `/invite/:token` | 接受副主揪邀請 |
 | `/g/:slug/:no` | 活動入口，依狀態自動前往正確的步驟 |
 | `/g/:slug/:no/setup` | 第一輪名單與隊伍 |
 | `/g/:slug/:no/r/:round/prepare` | 下一輪分隊設定 |
@@ -119,8 +122,8 @@ TypeScript 型別把一局命名為 `GameSet`，避免和內建的 `Set` 撞名�
 [ 開新活動 ]
 
 歷史活動
-#11  2026/12/18  18 人   >
-#10  2026/12/11  17 人   >
+#11  2026/12/18   >
+#10  2026/12/11   >
 ```
 
 - 開新活動時只填日期，預設今天，編號自動產生。
@@ -144,10 +147,11 @@ A 隊
 
 - 自動列出上次活動的球員，依到場順序點名字，就排進目前選取的隊伍。
 - 一隊滿 6 人，自動跳到下一個未滿的隊。
-- 點已排入的名字可以移除或換隊。
+- 點已排入的名字會移出隊伍，再點一次名字就能排進別隊。
 - 新球員填姓名和性別，並存進常用球員。同場同名時要求改名。
 - 沒點到的人不算出席，不需要另外刪除。
 - 不足 18 人時顯示「尚有 N 個補位，仍要開始嗎？」。
+- 開始前可以取消這次活動，常用球員不受影響。
 - 草稿存在手機裡，重新整理不會消失。
 
 ### 6.5 對戰表與比分
@@ -168,76 +172,145 @@ C 隊                  等第一局勝隊
 
 - 比分用數字鍵盤輸入，必須是 0 以上的整數，不能平手。不限制 25 分，因為各場可能縮短賽制。
 - 第一局儲存後，同時帶入第二、三局的對手。
+- 依序填比分：前一局還沒儲存，後面的局不能輸入或儲存。已儲存的局仍可更正。
 - 已儲存的局顯示勝隊，並可更正。
 - 三局完成後顯示本輪積分，以及「準備下一輪」和「結束活動」。
+
+**對戰中調整名單**
+
+- 按「調整本輪隊伍名單」，只影響這一輪。可以讓兩隊的人互換、把離開的人改為補位，或換別人上場。
+- 已經有比分時，選擇從什麼時候算起：
+  - **從下一局開始**（預設）：打完的局保留當時的名單和得分，接替的人從下一局開始計分。
+  - **整輪更正**：名單一開始就排錯時使用，整輪積分重算。
+- 三局都打完後，只能整輪更正。
+- 綁定的人被拆開或離開時，該組綁定解除，並先在畫面列出名字。
+- 下一輪沿用調整後的名單。
 
 ### 6.6 準備下一輪
 
 ```text
-第 2 輪分隊設定
-目前排行
-1 小安 50   2 阿哲 50   3 怡君 50 ...
+準備第 2 輪
+[      ◎  開始分隊      ]   ← 鈷藍大按鈕，這頁最重要的操作
 
-名單 17/18      [ 調整名單 ]
-綁定
-● 第 1 組：小安、怡君        [ 編輯 ]
-[ + 新增綁定 ]
+▶ 名單與綁定
+  17 人，1 個補位，1 組綁定   ← 預設收合
 
-[ 開始分隊 ]
+目前積分
+1 小安 50   1 阿哲 50 ...
 ```
+
+- 名單和綁定收在同一區，預設收合，用三角形表示開合。收合時仍顯示人數、補位和綁定組數。
+- 調整名單時可以「取消」，不套用任何修改；按「完成調整」才生效。調整期間不能開始分隊，綁定區也先隱藏。新增的球員會留在常用球員裡。
 
 - 名單沿用上一輪。可以把人換掉、設為補位，或讓晚到的人補進空位。
 - 綁定沿用上一輪，可以每輪增減。每組 2–6 人，一個人只能在一組，補位不能綁定。
 - 離場的人自動移出綁定，剩 1 人的組自動解除。
 - 綁定無法排進三隊時（例如 4、4、4、3 人四組），指出衝突並請主揪調整。
 - 分隊時顯示進度，畫面不凍結。
+- 還沒抽卡前，可以從抽籤頁回來調整名單和綁定，再重新分隊。
 
 ### 6.7 分隊結果與抽籤
 
 ```text
-甲隊  待抽籤    女 1  積分 280
-小安、大維、阿豪…
-乙隊  待抽籤    女 1  積分 280
-丙隊  待抽籤    女 1  積分 280
+第 2 輪 抽籤
+選一張名單，再翻一張卡
 
-[ 重新分隊 ]  [ 手動換人 ]
+[ 名單（選取中）▶        [ 卡背 ]
+[ 名單          ]        [ 卡背 ]
+[ 名單          ]        [ 卡背 ]
 
-輪到甲隊，請選一張卡
- [ ? ]   [ ? ]   [ ? ]
-
+[ 重新分隊 ] [ 手動換人 ]
 [ 確認隊伍 ]
 ```
 
-- 甲、乙、丙隊依序各點一張卡。翻開後，ABC 立刻填到上方的隊伍。
-- 字母由資料庫在點卡時隨機產生並立刻存檔，重新整理也不能重抽。
-- 開始抽第一張卡後，就不能重新分隊或換人。
-- 手動換人會標示被拆散的綁定，確認後才套用。
+操作方式是連連看：
+
+1. 進入畫面時，預設選取第一張名單。選取中的名單變成亮色，右緣只有一個貼著名單的小箭頭，不碰到卡片，避免看起來已經連線。操作者可以改選任何一張還沒抽的名單。
+2. 點一張卡。卡片翻開顯示 A、B 或 C，並用該隊顏色的線連到名單，名單同時變成隊色。
+3. 自動選取下一張還沒抽的名單，仍可改選。
+4. 三張都連好後，按「確認隊伍」前往對戰表。
+
+規則：
+
+- 名單沒有暫時隊名。需要稱呼時，用名單上的球員姓名。
+- 字母由資料庫在翻卡時隨機產生並立刻存檔，重新整理不會改變結果。
+- 確認隊伍前可以按「重抽」，確認後清掉三張卡的結果，名單不變。確認隊伍後就不能重抽。
+- 開始抽第一張卡後，就不能重新分隊或換人，兩個按鈕隨之隱藏。
+- 手動換人和對戰中的「調整本輪隊伍名單」操作相同，共用同一個元件（`LineupEditor`）：可以兩隊互換、把人改為補位、換常用球員上場，或當場新增球員。拆散綁定時會列出名字，儲存後解除該組。
+- 每張名單顯示女生人數和實際總分。補位加虛線框；有人剛加入時，在分數旁標示「1 人剛加入」。分隊時他們以平均分計算。
 - 性別無法平均時，說明原因，例如「2 位女生綁定同隊」。
-- 三隊都抽完才能確認，確認後前往對戰表。
+- 卡背有 12 種圖案，每次抽籤（含重抽）隨機挑三種不同的。圖案和抽到的字母無關，抽到一半重新整理不影響結果。
+- 手機版名單在左、卡片在右；640px 以上改為名單在上、卡片在下，連線改為垂直。
 
 ### 6.8 當日總積分
 
 ```text
-第 12 次活動  2026/12/25     已結束
+#12  2026/12/25              已結束
 
 名次  姓名    R1   R2   R3   總分
 1     小安    50   48   50   148
 2     阿哲    50   45   47   142
 
-[ 分享 ]  [ 複製文字 ]  [ 重新開啟 ]
+[ 分享 ]  [ 複製文字 ]  [ 重新開啟 ]  [ 刪除活動 ]
 ```
 
 - 同分並列名次。沒有出賽的輪次顯示「–」。
 - 下方可展開每輪隊伍和 9 局比分。
 - 「結束活動」前提示尚未填寫的局，沒填的局不計分。
-- 結束後鎖定。要更正時，由主揪按「重新開啟」。
+- 分好隊但還沒開打的那一輪，結束時不保留。
+- 結束後鎖定。要更正時，由主揪按「重新開啟」。重新開啟前，不能有其他進行中的活動。
+- 已結束的活動可以刪除。按下後跳出確認視窗，按「確定刪除」才會刪掉名單、比分和積分，無法復原；常用球員保留。
 - 「複製文字」產生可貼到 LINE 的名次表。
 - 活動保存當日姓名，之後球員改名不影響歷史。
 
 ### 6.9 球員唯讀頁
 
 - 顯示目前隊伍、對戰表、比分和排行，沒有編輯按鈕。
-- 每 10 秒更新一次，頁面在背景時暫停。
+- **會自動更新**：頁面開著時每 10 秒重新讀取一次，不用手動重新整理；切到背景時暫停，回來時立刻更新。
+- 主揪自己的畫面在存檔後立刻更新。
+
+### 6.10 RWD
+
+手機直式優先，再往大螢幕擴充。同一套元件調整排列，不另做桌面版。
+
+| 寬度 | 排列 |
+|---|---|
+| 小於 640px | 單欄。主要按鈕固定在畫面下方，方便單手操作 |
+| 640–1023px（平板、手機橫式） | 三隊並排；對戰表單欄，兩隊左右對照 |
+| 1024px 以上 | 左側隊伍與對戰，右側固定顯示排行；內容最寬 1200px |
+
+- 最小支援寬度 320px，不出現水平捲軸。總積分表在窄螢幕只顯示名次、姓名、總分，展開後看各輪。
+- 抽籤的三張名單和三張卡，在所有尺寸都要同時看得到，不需捲動。
+- 觸控目標至少 44px。比分輸入字級至少 16px，避免 iOS 自動放大畫面。
+- 手機橫式高度不足時，底部按鈕改為跟著內容捲動，不遮住輸入欄。
+- 以 320、390、768、1280px 和手機橫式 844×390 驗收。
+
+### 6.11 視覺風格
+
+偏黑底色，搭配多彩的大塊平塗色塊。設計稿：[VolleyShuffle 介面設計](https://claude.ai/artifact/MHBB6x2qGZuF2ekZaPVz54)
+
+| 用途 | 顏色（暫定） |
+|---|---|
+| A 隊 | `#F4B93A` 球黃 |
+| B 隊 | `#F0673A` 朱橘 |
+| C 隊 | `#7FC6A4` 薄荷綠 |
+| 底色、色塊 | `#141312`、`#2B2927` |
+| 跳色：鈷藍、粉紅 | `#3A55E0`、`#F4A9C4` |
+| 文字與場線 | `#F7ECD9` |
+
+- 隊伍色塊只用純色，不加圖樣，並一律標出 A/B/C，不只靠顏色分辨。隊色不用來表示名次等其他意義。
+- 每頁最重要的一步（例如開始分隊）用鈷藍大按鈕加米白框。其他按鈕分四級，同一區塊只有一個主要按鈕：
+  - 主要（儲存、開始）：米白實心
+  - 次要（取消、修改）：細框、深色底
+  - 選項（男女）：選中時亮框、淺底加勾，不用實心
+  - 移除：粉紅文字，沒有框
+- 球員名字前以圓點標示性別：男為淺藍 `#7FB2FF`，女為粉紅 `#F4A9C4`。球員列表同時保留文字。
+- 隊色色塊上的文字一律用底色 `#141312`。
+- 鈷藍和粉紅只用在頁首、卡背、名次等，不代表隊伍。
+- 排球線條：從球心旋出三條弧線分成三片，每片再加平行弧線。參考 Lucide 的 `volleyball` 圖示（ISC 授權）。
+- 直角色塊，不用陰影、漸層和毛玻璃。裝飾只用球場線、排球、星芒、波浪線、箭頭。
+- 英數大字用 Bowlby One，中文用 Noto Sans TC。手機字級：頁面標題 24–30px、比分 40px、球員姓名 14–15px、輔助文字不小於 13px。
+- 使用者開啟「減少動態效果」時，翻卡不播放動畫。
 
 ## 7. 技術棧
 
@@ -247,8 +320,8 @@ C 隊                  等第一局勝隊
 | 路由 | React Router |
 | 狀態與資料 | Redux Toolkit、RTK Query |
 | 後端 | Supabase：Postgres、Auth、RLS、RPC |
-| UI | Tailwind CSS、shadcn/ui |
-| 表單 | React Hook Form、Zod |
+| UI | Tailwind CSS、自製共用元件 |
+| 表單 | React state，驗證規則放在 `src/domain` |
 | 測試 | Vitest、Testing Library、Playwright |
 | 部署 | Vercel |
 
@@ -284,337 +357,55 @@ volleyshuffle/
 
 重點：
 
-- `round_teams` 每輪固定三列，記錄甲乙丙各抽到哪個字母，字母不必在 18 個位置重複存。
+- `round_teams` 每輪固定三列，記錄每張名單抽到哪個字母，字母不必在 18 個位置重複存。
 - 前端可讀自己場的資料。活動進行中的寫入一律走 RPC，避免只寫入一半。
 - 未登入者不能讀任何資料表，只能呼叫驗證分享碼的函式。
 
-### 9.1 資料表、view、RLS
+### 9.1 SQL 檔案
 
-```sql
-create table public.groups (
-  id uuid primary key default gen_random_uuid(),
-  slug text not null unique check (slug ~ '^[a-z0-9-]{3,30}$'),
-  name text not null,
-  share_code text not null unique
-    default replace(gen_random_uuid()::text, '-', ''),
-  created_at timestamptz not null default now()
-);
+完整 SQL 在 [`supabase/migrations`](./supabase/migrations)，以那裡為準，這份計畫不再重複貼出。測試在 `supabase/tests`，會隨 `npm test` 執行。
 
-create table public.group_members (
-  group_id uuid not null references public.groups on delete cascade,
-  user_id uuid not null references auth.users on delete cascade,
-  role text not null check (role in ('owner', 'editor')),
-  primary key (group_id, user_id)
-);
+已經在 Supabase 執行過的檔案不要再修改，之後的變更一律新增檔案。
 
-create table public.players (
-  id uuid primary key default gen_random_uuid(),
-  group_id uuid not null references public.groups on delete cascade,
-  name text not null,
-  gender text not null check (gender in ('M', 'F')),
-  is_active boolean not null default true,
-  unique (group_id, name)
-);
+| 資料表或 view | 內容 |
+|---|---|
+| `groups`、`group_members` | 場與管理者 |
+| `group_invites` | 副主揪邀請連結，每個場同時只有一個 |
+| `players` | 場的常用球員 |
+| `games`、`game_players` | 活動，以及當日球員姓名 |
+| `rounds`、`round_teams`、`round_slots` | 輪、名單抽到的字母、18 個位置 |
+| `sets` | 每局對戰與比分 |
+| `set_slots` | 中途換人時，已打完的局當時的名單。沒有換過就沒有資料 |
+| `game_player_points` | 即時加總的個人積分（view） |
 
-create table public.games (
-  id uuid primary key default gen_random_uuid(),
-  group_id uuid not null references public.groups on delete cascade,
-  game_no int not null,
-  play_date date not null,
-  status text not null default 'setup'
-    check (status in ('setup', 'active', 'finished')),
-  settings jsonb not null default
-    '{"lastRoundWeight":5,"olderRoundWeight":2,"tolerance":3}',
-  finished_at timestamptz,
-  unique (group_id, game_no)
-);
-create unique index one_open_game_per_group
-  on public.games (group_id) where status <> 'finished';
-
-create table public.game_players (
-  id uuid primary key default gen_random_uuid(),
-  game_id uuid not null references public.games on delete cascade,
-  player_id uuid not null references public.players,
-  display_name text not null,
-  gender text not null check (gender in ('M', 'F')),
-  unique (game_id, player_id)
-);
-
-create table public.rounds (
-  id uuid primary key default gen_random_uuid(),
-  game_id uuid not null references public.games on delete cascade,
-  round_no int not null check (round_no >= 1),
-  status text not null default 'drawing'
-    check (status in ('drawing', 'playing', 'done')),
-  unique (game_id, round_no)
-);
-
-create table public.round_teams (
-  round_id uuid not null references public.rounds on delete cascade,
-  draft_team int not null check (draft_team between 1 and 3),
-  label text check (label in ('A', 'B', 'C')),
-  card_no int check (card_no between 1 and 3),
-  primary key (round_id, draft_team),
-  unique (round_id, label),
-  unique (round_id, card_no)
-);
-
-create table public.round_slots (
-  round_id uuid not null,
-  slot_no int not null check (slot_no between 1 and 18),
-  draft_team int not null,
-  game_player_id uuid references public.game_players,
-  bind_group int,
-  primary key (round_id, slot_no),
-  unique (round_id, game_player_id),
-  foreign key (round_id, draft_team)
-    references public.round_teams on delete cascade,
-  check (bind_group is null or game_player_id is not null)
-);
-
-create table public.sets (
-  round_id uuid not null references public.rounds on delete cascade,
-  set_no int not null check (set_no between 1 and 3),
-  home_label text not null check (home_label in ('A', 'B', 'C')),
-  away_label text not null check (away_label in ('A', 'B', 'C')),
-  home_score int check (home_score >= 0),
-  away_score int check (away_score >= 0),
-  primary key (round_id, set_no),
-  check (home_label <> away_label),
-  check ((home_score is null) = (away_score is null)),
-  check (home_score <> away_score)
-);
-
-create view public.game_player_points
-with (security_invoker = true) as
-select
-  gp.game_id,
-  gp.id as game_player_id,
-  gp.display_name,
-  r.round_no,
-  coalesce(sum(case when st.home_label = rt.label
-    then st.home_score else st.away_score end), 0)::int as points,
-  count(st.set_no)::int as sets_played
-from public.game_players gp
-join public.round_slots rs on rs.game_player_id = gp.id
-join public.rounds r on r.id = rs.round_id
-join public.round_teams rt
-  on rt.round_id = rs.round_id and rt.draft_team = rs.draft_team
-left join public.sets st
-  on st.round_id = rs.round_id
-  and rt.label in (st.home_label, st.away_label)
-  and st.home_score is not null
-group by gp.id, r.id;
-
-create function public.is_group_member(gid uuid)
-returns boolean language sql stable security definer
-set search_path = '' as $$
-  select exists (
-    select 1 from public.group_members
-    where group_id = gid and user_id = (select auth.uid())
-  );
-$$;
-
-alter table public.groups enable row level security;
-alter table public.group_members enable row level security;
-alter table public.players enable row level security;
-alter table public.games enable row level security;
-alter table public.game_players enable row level security;
-alter table public.rounds enable row level security;
-alter table public.round_teams enable row level security;
-alter table public.round_slots enable row level security;
-alter table public.sets enable row level security;
-
-create policy read_groups on public.groups for select to authenticated
-  using (public.is_group_member(id));
-create policy read_members on public.group_members for select to authenticated
-  using (public.is_group_member(group_id));
-create policy read_players on public.players for select to authenticated
-  using (public.is_group_member(group_id));
-create policy add_players on public.players for insert to authenticated
-  with check (public.is_group_member(group_id));
-create policy edit_players on public.players for update to authenticated
-  using (public.is_group_member(group_id))
-  with check (public.is_group_member(group_id));
-create policy read_games on public.games for select to authenticated
-  using (public.is_group_member(group_id));
-
--- 以下子查詢同樣受上層資料表的 RLS 限制
-create policy read_game_players on public.game_players
-  for select to authenticated
-  using (exists (select 1 from public.games gm where gm.id = game_id));
-create policy read_rounds on public.rounds for select to authenticated
-  using (exists (select 1 from public.games gm where gm.id = game_id));
-create policy read_round_teams on public.round_teams
-  for select to authenticated
-  using (exists (select 1 from public.rounds r where r.id = round_id));
-create policy read_round_slots on public.round_slots
-  for select to authenticated
-  using (exists (select 1 from public.rounds r where r.id = round_id));
-create policy read_sets on public.sets for select to authenticated
-  using (exists (select 1 from public.rounds r where r.id = round_id));
-
-revoke all on all tables in schema public from anon, authenticated;
-grant select on all tables in schema public to authenticated;
-grant insert, update on public.players to authenticated;
-```
-
-### 9.2 核心 RPC：抽籤與記分
-
-```sql
-create function public.assert_round_editor(p_round uuid)
-returns void language plpgsql security definer
-set search_path = '' as $$
-begin
-  if not exists (
-    select 1 from public.rounds r
-    join public.games gm on gm.id = r.game_id
-    where r.id = p_round and gm.status = 'active'
-      and public.is_group_member(gm.group_id)
-  ) then
-    raise exception 'NOT_ALLOWED';
-  end if;
-end;
-$$;
-
-create function public.draw_card(p_round uuid, p_card int)
-returns text language plpgsql security definer
-set search_path = '' as $$
-declare
-  v_status text;
-  v_team int;
-  v_label text;
-begin
-  perform public.assert_round_editor(p_round);
-  select status into v_status from public.rounds
-    where id = p_round for update;
-  if v_status <> 'drawing' then
-    raise exception 'NOT_DRAWING';
-  end if;
-
-  select min(draft_team) into v_team from public.round_teams
-    where round_id = p_round and label is null;
-  if v_team is null then
-    raise exception 'ALL_DRAWN';
-  end if;
-
-  select l into v_label
-  from unnest(array['A', 'B', 'C']) as l
-  where not exists (
-    select 1 from public.round_teams t
-    where t.round_id = p_round and t.label = l
-  )
-  order by random() limit 1;
-
-  update public.round_teams set label = v_label, card_no = p_card
-    where round_id = p_round and draft_team = v_team;
-  return v_label;
-end;
-$$;
-
-create function public.confirm_draw(p_round uuid)
-returns void language plpgsql security definer
-set search_path = '' as $$
-begin
-  perform public.assert_round_editor(p_round);
-  perform 1 from public.rounds
-    where id = p_round and status = 'drawing' for update;
-  if not found then
-    raise exception 'NOT_DRAWING';
-  end if;
-  if (select count(label) from public.round_teams
-      where round_id = p_round) <> 3 then
-    raise exception 'DRAW_INCOMPLETE';
-  end if;
-  insert into public.sets (round_id, set_no, home_label, away_label)
-    values (p_round, 1, 'A', 'B');
-  update public.rounds set status = 'playing' where id = p_round;
-end;
-$$;
-
-create function public.save_set_score(
-  p_round uuid, p_set int, p_home int, p_away int,
-  p_confirm_reset boolean default false
-)
-returns void language plpgsql security definer
-set search_path = '' as $$
-declare
-  v_winner text;
-  v_old_winner text;
-begin
-  perform public.assert_round_editor(p_round);
-  perform 1 from public.rounds where id = p_round for update;
-
-  if p_home is null or p_away is null
-     or p_home < 0 or p_away < 0 or p_home = p_away then
-    raise exception 'INVALID_SCORE';
-  end if;
-
-  update public.sets set home_score = p_home, away_score = p_away
-    where round_id = p_round and set_no = p_set;
-  if not found then
-    raise exception 'SET_NOT_READY';
-  end if;
-
-  if p_set = 1 then
-    v_winner := case when p_home > p_away then 'A' else 'B' end;
-    select away_label into v_old_winner from public.sets
-      where round_id = p_round and set_no = 2;
-
-    if v_old_winner <> v_winner then
-      if not p_confirm_reset and exists (
-        select 1 from public.sets
-        where round_id = p_round and set_no > 1
-          and home_score is not null
-      ) then
-        raise exception 'WINNER_CHANGED';
-      end if;
-      delete from public.sets where round_id = p_round and set_no > 1;
-    end if;
-
-    insert into public.sets (round_id, set_no, home_label, away_label)
-    values
-      (p_round, 2, 'C', v_winner),
-      (p_round, 3, 'C', case v_winner when 'A' then 'B' else 'A' end)
-    on conflict do nothing;
-  end if;
-
-  update public.rounds set status = case
-    when (select count(home_score) from public.sets
-          where round_id = p_round) = 3 then 'done'
-    else 'playing' end
-  where id = p_round;
-end;
-$$;
-
-revoke execute on all functions in schema public
-  from public, anon, authenticated;
-grant execute on function
-  public.is_group_member(uuid),
-  public.draw_card(uuid, int),
-  public.confirm_draw(uuid),
-  public.save_set_score(uuid, int, int, int, boolean)
-to authenticated;
-```
-
-前端收到 `WINNER_CHANGED` 時跳出確認，使用者同意後帶 `p_confirm_reset = true` 重送。函式丟出錯誤時整筆交易會還原，所以原比分不變。
-
-### 9.3 其餘 RPC
+### 9.2 函式
 
 | 函式 | 做什麼 |
 |---|---|
-| `create_group(name, slug)` | 建立場，並把自己設為擁有者 |
-| `add_editor(group, email)`、`remove_editor` | 管理副主揪，限擁有者。對方需先登入過 |
-| `rename_group`、`reset_share_code(group)` | 限擁有者 |
-| `create_game(group, date)` | 鎖定場後取下一個編號 |
-| `start_first_round(game, slots)` | 建立當日球員、第一輪隊伍（直接帶 ABC）和第一局，活動改為 `active` |
-| `save_round_draft(game, slots)` | 確認上一輪已完成，建立下一輪。重新分隊時覆蓋，已抽卡則拒絕 |
-| `finish_game`、`reopen_game` | 鎖定或重新開啟活動 |
-| `get_shared_game(code, no)` | 唯一開放給 `anon` 的函式，回傳唯讀資料，不含場設定和帳號 |
+| `create_group(name, slug)` | 建立場，並把自己設為擁有者。每個帳號最多 5 個 |
+| `create_game(group, date)` | 開新活動，編號遞增。同時只能有一個進行中的活動 |
+| `cancel_game(game)` | 取消還沒開打的活動 |
+| `start_first_round(game, slots)` | 儲存第一輪名單（直接帶 ABC），活動開始 |
+| `save_round_draft(game, slots)` | 上一輪完成後儲存分隊結果。還沒抽卡時可覆蓋 |
+| `draw_card(round, team, card)` | 隨機抽出剩下的字母並立刻存檔 |
+| `reset_draw(round)` | 確認隊伍前，清掉已抽到的字母 |
+| `confirm_draw(round)` | 確認隊伍，產生第一局 |
+| `save_set_score(round, set, home, away, confirm_reset)` | 儲存比分，自動產生第二、三局 |
+| `save_round_lineup(round, slots, whole_round)` | 對戰中調整名單，從下一局生效或整輪更正 |
+| `finish_game(game)`、`reopen_game(game)` | 鎖定或重新開啟活動 |
+| `delete_game(game)` | 刪除已結束的活動和所有輪次紀錄，只有擁有者可以做 |
+| `list_members(group)` | 管理成員名單，email 只有擁有者看得到 |
+| `create_invite(group)` | 產生副主揪邀請連結 |
+| `get_invite(token)`、`accept_invite(token)` | 查看、接受邀請 |
+| `remove_editor(group, user)` | 移除副主揪，或副主揪自己離開 |
 
-`slots` 是 18 筆 `{ slotNo, draftTeam, playerId | null, bindGroup | null }`。RPC 必須重新檢查：剛好 18 筆、每隊 6 人、球員屬於這個場、同一綁定組在同一隊。手動換人拆散綁定時，前端先移除該組綁定再送出。
+- `slots` 是 18 筆 `{ slotNo, draftTeam, playerId | null, bindGroup | null }`。資料庫會重新檢查：剛好 18 筆、每隊 6 人、球員屬於這個場、同一綁定組在同一隊。
+- 手動換人拆散綁定時，前端先移除該組綁定再送出。
+- 改變第一局勝隊且後兩局已有比分時，會丟出 `WINNER_CHANGED`，原資料不變。使用者確認後帶 `confirm_reset = true` 重送。
+- 函式裡的 `update`、`delete` 一定要有 `where`，否則 Supabase 的 API 連線會拒絕（400）。自動測試會檢查。
+- 每新增一個函式，都要明確撤銷預設執行權限，再授權給需要的角色。
 
-每新增一個函式，都要明確撤銷預設執行權限，再授權給需要的角色。
+球員唯讀頁暫緩。之後要做時新增 `reset_share_code`，以及唯一開放給未登入者的 `get_shared_game(code, no)`。
 
 ## 10. 分隊演算法
 
@@ -730,6 +521,8 @@ type BalanceResult =
 
 ## 13. 實作階段
 
+順序是先用假資料把畫面和操作做對，再接資料庫，避免改畫面時連資料庫一起改。
+
 ### 階段 1：核心邏輯
 
 - [x] 建立專案、lint、Vitest、GitHub Actions
@@ -739,42 +532,55 @@ type BalanceResult =
 
 **完成標準**：10.4 的測試全部通過，並在實際手機上量過分隊時間。
 
-### 階段 2：資料庫與登入
+### 階段 2：視覺與現場操作（假資料）
 
-- [ ] 資料表、view、RLS、RPC
-- [ ] Google 登入、登入後返回原頁
+- [x] Tailwind、配色、字體、共用元件
+- [x] 分隊測試頁套用新樣式
+- [x] 連連看抽籤
+- [x] 對戰表：自動帶入對手、輸入與更正比分、清空確認、本輪積分
+- [x] RWD：320、390、768、1280px 和手機橫式 844×390
+- [ ] 在實際手機上試操作
 
-**完成標準**：用兩個帳號測試，B 帳號無法讀寫 A 帳號的場；未登入者無法讀任何資料表。
+**完成標準**：用假資料走完分隊 → 抽籤 → 三局比分，各尺寸沒有水平捲軸。
 
-### 階段 3：場與第一輪
+### 階段 3：資料庫與登入
 
-- [ ] 我的場、建立場、常用球員
-- [ ] 開活動、第一輪名單與隊伍
+- [x] Supabase 專案、Google OAuth（由專案擁有者設定，見第 12 節）
+- [x] 資料表、view、RLS、函式與測試
+- [x] React Router、RTK Query、Supabase client
+- [x] Google 登入、登入後返回原頁、登出
+- [x] 我的場、建立場
+- [x] 在 Supabase 執行 SQL，並實際登入、建立一個場
+
+**完成標準**：B 帳號無法讀寫 A 帳號的場，未登入者無法讀任何資料表（自動測試）；實際用 Google 登入並建立一個場。
+
+### 階段 4：場與第一輪
+
+- [x] 場首頁、常用球員
+- [x] 開活動、取消活動、第一輪名單與隊伍
+- [x] 第一輪對戰表接上資料庫
+- [x] 用真實資料試跑一次
 
 **完成標準**：能從上次名單替換球員，並用 17 人開始第一輪。
 
-### 階段 4：對戰與比分
+### 階段 5：完整的一天
 
-- [ ] 對戰表、自動帶入對手
-- [ ] 更正比分與清空確認
-- [ ] 即時排行
+- [x] 抽籤改接資料庫
+- [x] 下一輪設定：名單調整、綁定、累積排行
+- [x] 重新分隊、手動換人
+- [x] 對戰中調整隊伍名單
+- [x] 結束與重新開啟活動、當日總積分、歷史活動、複製文字、刪除活動
+- [x] 移除分隊測試頁和假資料
+- [ ] 用真實資料走完三輪
 
-**完成標準**：完成一輪三局，積分與手算相同。
+**完成標準**：走完三輪九局，總積分與手算相同；抽一張後重新整理，結果仍在。完成後可在現場試用。
 
-### 階段 5：下一輪分隊與抽籤
+### 階段 6：分享與歷史
 
-- [ ] 名單調整、綁定
-- [ ] 分隊結果、重新分隊、手動換人
-- [ ] 三張卡牌抽籤與確認
+- [x] 副主揪：邀請連結、移除、離開
+- [ ] （暫緩）球員唯讀頁，每 10 秒自動更新，並可重設分享碼
 
-**完成標準**：抽一張後重新整理，結果仍在，且不能重抽。完成後可在現場試用。
-
-### 階段 6：結算與分享
-
-- [ ] 結束活動、總積分、歷史、複製文字
-- [ ] 球員唯讀頁、副主揪
-
-**完成標準**：Playwright 跑完三輪九局，總積分正確；重設分享碼後，舊連結失效。
+**完成標準**：用另一個 Google 帳號接受邀請後可以記分，移除後不能再查看。
 
 ### 階段 7：上線
 
@@ -784,7 +590,7 @@ type BalanceResult =
 ## 14. 先不做
 
 - 指定由誰補位，以及補位者的個人積分
-- 一輪打到一半換人
 - 18 人或三隊以外的賽制
 - 跨活動的累積排行
-- Supabase Realtime、PWA 完整離線模式
+- Supabase Realtime：把球員頁的「每 10 秒更新」改成「有變動就立刻更新」。現場試用覺得太慢再做
+- PWA 完整離線模式

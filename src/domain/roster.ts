@@ -1,0 +1,86 @@
+import type { TeamLabel } from './types';
+
+export const TEAM_SIZE = 6;
+export const TOTAL_SLOTS = 18;
+
+/** 第一輪名單：各隊的球員 ID，依加入順序排列。 */
+export type RosterDraft = Record<TeamLabel, string[]>;
+
+/** 送到資料庫的 18 個位置，沒有球員的位置為補位。 */
+export interface SlotInput {
+  slotNo: number;
+  draftTeam: number;
+  playerId: string | null;
+  bindGroup: number | null;
+}
+
+const LABELS: TeamLabel[] = ['A', 'B', 'C'];
+
+export const EMPTY_ROSTER: RosterDraft = { A: [], B: [], C: [] };
+
+export function countPlayers(roster: RosterDraft): number {
+  return LABELS.reduce((total, label) => total + roster[label].length, 0);
+}
+
+export function removePlayer(roster: RosterDraft, playerId: string): RosterDraft {
+  const without = (label: TeamLabel) => roster[label].filter((id) => id !== playerId);
+  return { A: without('A'), B: without('B'), C: without('C') };
+}
+
+/** 加入球員；已在其他隊時會換隊，隊伍已滿則不變。 */
+export function addPlayer(
+  roster: RosterDraft,
+  label: TeamLabel,
+  playerId: string,
+): RosterDraft {
+  if (roster[label].includes(playerId) || roster[label].length >= TEAM_SIZE) return roster;
+  const next = removePlayer(roster, playerId);
+  return { ...next, [label]: [...next[label], playerId] };
+}
+
+/** 目前的隊伍還沒滿就留著，滿了則跳到下一個未滿的隊伍。 */
+export function getOpenTeam(roster: RosterDraft, current: TeamLabel): TeamLabel {
+  const start = LABELS.indexOf(current);
+  const order = [...LABELS.slice(start), ...LABELS.slice(0, start)];
+  return order.find((label) => roster[label].length < TEAM_SIZE) ?? current;
+}
+
+/** 移除已不在常用球員裡的 ID，用於讀回先前的草稿。 */
+export function keepKnownPlayers(roster: RosterDraft, known: Set<string>): RosterDraft {
+  const keep = (label: TeamLabel) => roster[label].filter((id) => known.has(id));
+  return { A: keep('A'), B: keep('B'), C: keep('C') };
+}
+
+export function toSlots(roster: RosterDraft): SlotInput[] {
+  return LABELS.flatMap((label, team) =>
+    Array.from({ length: TEAM_SIZE }, (_, index) => ({
+      slotNo: team * TEAM_SIZE + index + 1,
+      draftTeam: team + 1,
+      playerId: roster[label][index] ?? null,
+      bindGroup: null,
+    })),
+  );
+}
+
+/** 讀回存在手機裡的草稿；格式不對時從空白開始。 */
+export function parseRoster(text: string | null): RosterDraft {
+  try {
+    const value: unknown = JSON.parse(text ?? 'null');
+    if (typeof value !== 'object' || value === null) return EMPTY_ROSTER;
+    const seen = new Set<string>();
+    const read = (label: TeamLabel) => {
+      const ids = (value as Partial<Record<TeamLabel, unknown>>)[label];
+      if (!Array.isArray(ids)) return [];
+      return ids
+        .filter((id): id is string => {
+          if (typeof id !== 'string' || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+        .slice(0, TEAM_SIZE);
+    };
+    return { A: read('A'), B: read('B'), C: read('C') };
+  } catch {
+    return EMPTY_ROSTER;
+  }
+}

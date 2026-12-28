@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMatchup, isRoundComplete, saveScore } from './matchups';
+import { getBlockingSet, getMatchup, isRoundComplete, saveScore } from './matchups';
 import type { RoundScores } from './types';
 
 const empty: RoundScores = [null, null, null];
@@ -19,6 +19,15 @@ describe('對戰順序', () => {
     expect(getMatchup(2, scores)).toEqual({ home: 'C', away: winner });
     expect(getMatchup(3, scores)).toEqual({ home: 'C', away: loser });
   });
+});
+
+it('依序填比分：前面的局沒填完，後面不能填', () => {
+  const score = { home: 25, away: 20 };
+  expect(getBlockingSet(1, empty)).toBeNull();
+  expect(getBlockingSet(3, empty)).toBe(1);
+  expect(getBlockingSet(2, [score, null, null])).toBeNull();
+  expect(getBlockingSet(3, [score, null, null])).toBe(2);
+  expect(getBlockingSet(3, [score, score, null])).toBeNull();
 });
 
 describe('儲存比分', () => {

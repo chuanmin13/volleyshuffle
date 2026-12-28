@@ -46,3 +46,16 @@ it('同分並列名次', () => {
     ['x', 3],
   ]);
 });
+
+it('中途換人：已打完的局依當時名單計分', () => {
+  const round: PlayedRound = {
+    ...round1,
+    teams: { A: ['b'], B: ['a'], C: ['c', 'sub'] },
+    setTeams: [{ A: ['a', 'left'], B: ['b'], C: ['c'] }, null, null],
+  };
+  const points = new Map(calculatePoints([round]).map((p) => [p.playerId, p]));
+  expect(points.get('left')).toMatchObject({ points: 25, setsPlayed: 1, byRound: [25] });
+  expect(points.get('a')).toMatchObject({ points: 25 + 23, setsPlayed: 2 });
+  expect(points.get('b')).toMatchObject({ points: 20 + 25, setsPlayed: 2 });
+  expect(points.get('sub')).toMatchObject({ points: 47, setsPlayed: 2 });
+});
