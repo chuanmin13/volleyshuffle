@@ -25,6 +25,8 @@ export interface DrawPools<T> {
 
 /** 一列最多幾張卡。 */
 export const ROW_SIZE = 6;
+/** 一池至少幾個人，太少就沒有抽卡的感覺。 */
+const MIN_POOL_SIZE = 4;
 /** 重新安排時，三隊總分差距至少容許這麼多。 */
 const SPREAD_TOLERANCE = 3;
 const MAX_ATTEMPTS = 3000;
@@ -62,10 +64,11 @@ function splitByStrength<T extends DrawPerson>(people: T[]): T[][] {
       pools.push([person]);
     }
   }
-  // 只有一個人就沒得選，併入分數最接近的一池。
+  // 從最小的一池開始，併入分數最接近的一池，直到每池人數足夠。
   for (;;) {
-    const index = pools.findIndex((pool) => pool.length === 1);
-    if (index === -1 || pools.length === 1) return pools;
+    const smallest = Math.min(...pools.map((pool) => pool.length));
+    if (smallest >= MIN_POOL_SIZE || pools.length <= 1) return pools;
+    const index = pools.findIndex((pool) => pool.length === smallest);
     const gap = (upper: number) =>
       upper < 0 || upper >= pools.length - 1
         ? Infinity
@@ -79,7 +82,10 @@ function splitByStrength<T extends DrawPerson>(people: T[]): T[][] {
  * 隨機重新安排還沒抽的人，回傳 18 個位置的隊伍（依 slotNo 排列）。
  * 只在同一池裡交換，並排除讓三隊總分差太多的結果；已抽的人和綁定組不變。
  */
-export function arrangeUndrawn(people: DrawPerson[], random: Random = Math.random): number[] {
+export function arrangeUndrawn(
+  people: DrawPerson[],
+  random: Random = Math.random,
+): number[] {
   const current = people.toSorted((a, b) => a.slotNo - b.slotNo);
   const teams = current.map((person) => person.draftTeam);
   const maxPoints = Math.max(SPREAD_TOLERANCE, getSpread(current, teams, getStrength));
@@ -129,7 +135,8 @@ export function packPools<T>(pools: T[][]): T[][][] {
   const rows: T[][][] = [];
   for (const pool of pools) {
     const row = rows.find(
-      (items) => items.reduce((sum, item) => sum + item.length, 0) + pool.length <= ROW_SIZE,
+      (items) =>
+        items.reduce((sum, item) => sum + item.length, 0) + pool.length <= ROW_SIZE,
     );
     if (row) row.push(pool);
     else rows.push([pool]);

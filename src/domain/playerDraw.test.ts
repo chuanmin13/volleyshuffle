@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from './balance/random';
-import { arrangeUndrawn, createDrawPools, packPools, type DrawPerson } from './playerDraw';
+import {
+  arrangeUndrawn,
+  createDrawPools,
+  packPools,
+  type DrawPerson,
+} from './playerDraw';
 
 /** 三隊總分相同：每隊 2 個 50、2 個 47、1 個 43，加上 1 位女生。 */
 function createPeople(overrides: Record<number, Partial<DrawPerson>> = {}): DrawPerson[] {
@@ -26,23 +31,33 @@ describe('createDrawPools', () => {
     expect(slotNos(bound)).toEqual([[1, 6]]);
     expect(slotNos(pools)).toEqual([
       [2, 7, 8, 13, 14],
-      [3, 4, 9, 10, 15, 16],
-      [5, 11, 17],
+      [3, 4, 9, 10, 15, 16, 5, 11, 17],
       [12, 18],
     ]);
   });
 
-  it('只有一個人的池併入分數最接近的池', () => {
-    const { pools } = createDrawPools(createPeople({ 1: { strength: 46 }, 12: { strength: 30 } }));
-    expect(pools.every((pool) => pool.length > 1)).toBe(true);
-    expect(pools.find((pool) => pool.some((p) => p.slotNo === 1))).toHaveLength(7);
-    expect(pools.flat()).toHaveLength(18);
+  it('不到 4 人的池併入分數最接近的池', () => {
+    const strengths = [101, 101, 99, 99, 95, 95, 95, 95, 93, 93, 93, 93, 92, 92, 86, 86];
+    const people = createPeople().map((person, i) => ({
+      ...person,
+      gender: i < 16 ? ('M' as const) : ('F' as const),
+      strength: strengths[i] ?? 86,
+    }));
+    const { pools } = createDrawPools(people);
+    expect(pools.map((pool) => pool.map((p) => p.strength))).toEqual([
+      [101, 101, 99, 99],
+      [95, 95, 95, 95],
+      [93, 93, 93, 93, 92, 92, 86, 86],
+      [86, 86],
+    ]);
   });
 
   it('池的順序不受目前安排的隊伍影響', () => {
     const people = createPeople();
     const moved = people.map((p) => ({ ...p, draftTeam: 4 - p.draftTeam }));
-    expect(slotNos(createDrawPools(moved).pools)).toEqual(slotNos(createDrawPools(people).pools));
+    expect(slotNos(createDrawPools(moved).pools)).toEqual(
+      slotNos(createDrawPools(people).pools),
+    );
   });
 });
 
@@ -72,7 +87,9 @@ describe('arrangeUndrawn', () => {
       const byTeam = [1, 2, 3].map((team) => people.filter((p) => p.draftTeam === team));
       const totals = byTeam.map((team) => team.reduce((sum, p) => sum + p.strength, 0));
       expect(byTeam.map((team) => team.length)).toEqual([6, 6, 6]);
-      expect(byTeam.map((team) => team.filter((p) => p.gender === 'F').length)).toEqual([1, 1, 1]);
+      expect(byTeam.map((team) => team.filter((p) => p.gender === 'F').length)).toEqual([
+        1, 1, 1,
+      ]);
       expect(Math.max(...byTeam.map((t) => t.filter((p) => !p.playerId).length))).toBe(1);
       expect(Math.max(...totals) - Math.min(...totals)).toBeLessThanOrEqual(3);
       expect(people[1].draftTeam).toBe(people[2].draftTeam);
