@@ -232,6 +232,19 @@ describe('球員改名', () => {
   });
 });
 
+describe('活動名稱', () => {
+  it('可以選未來的日期，文字選填、去頭尾空白，最多 20 個字', async () => {
+    const { group, game } = await setup();
+    expect(await value('select title from games')).toBe('');
+    await rows('select cancel_game($1)', [game]);
+    await expectError('INVALID_TITLE', "select create_game($1, '2027-01-03', $2)", [group, '字'.repeat(21)]);
+    await rows("select create_game($1, '2027-01-03', $2)", [group, '  新年場 ']);
+    expect(await rows('select play_date::text, title from games')).toEqual([
+      { play_date: '2027-01-03', title: '新年場' },
+    ]);
+  });
+});
+
 describe('刪除活動', () => {
   it('只能刪除已結束的活動，紀錄一起刪除，常用球員和其他活動保留', async () => {
     const { group, game, slots } = await setup();

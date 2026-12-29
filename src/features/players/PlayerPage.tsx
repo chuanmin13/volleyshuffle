@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { formatDate } from '../../shared/lib/date';
+import { getGameName } from '../../domain/gameName';
 import { Button } from '../../shared/ui/Button';
 import { ErrorPanel } from '../../shared/ui/ErrorPanel';
 import { LoadingPage } from '../../shared/ui/LoadingPage';
@@ -77,16 +77,16 @@ function PlayerDetail({ player }: { player: Player }) {
             ) : (
               <HistoryTable
                 records={history.records}
-                renderGame={({ gameNo, playDate, isFinished }) => (
+                renderGame={(record) => (
                   <Link
-                    to={`/g/${group.slug}/${gameNo}/summary`}
-                    className="flex min-h-11 flex-wrap items-center gap-x-2 leading-5"
+                    to={`/g/${group.slug}/${record.gameNo}/summary`}
+                    className="flex min-h-11 flex-wrap items-center gap-x-2 py-1 leading-5"
                   >
-                    <span className="font-bold">#{gameNo}</span>
+                    <span className="font-bold">#{record.gameNo}</span>
                     <span className="font-medium underline underline-offset-4">
-                      {formatDate(playDate)}
+                      {getGameName(record)}
                     </span>
-                    {!isFinished && <span className="text-[13px]">進行中</span>}
+                    {!record.isFinished && <span className="text-[13px]">進行中</span>}
                   </Link>
                 )}
               />

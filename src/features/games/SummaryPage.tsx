@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { getGameName } from '../../domain/gameName';
 import { calculatePoints, rankPlayers, type RankedPlayer } from '../../domain/points';
 import { toSummaryText } from '../../domain/summary';
-import { formatDate } from '../../shared/lib/date';
 import { Button } from '../../shared/ui/Button';
 import { ConfirmPanel } from '../../shared/ui/ConfirmPanel';
 import { ErrorPanel } from '../../shared/ui/ErrorPanel';
@@ -34,7 +34,7 @@ export function SummaryPage() {
   const roundCell = played.length > 3 ? 'max-sm:hidden' : '';
 
   async function handleCopy() {
-    const title = `${group.name} ${formatDate(game.playDate)}`;
+    const title = `${group.name} ${getGameName(game)}`;
     try {
       await navigator.clipboard.writeText(toSummaryText(title, ranked, names));
       setNotice('已複製，可以貼到群組');

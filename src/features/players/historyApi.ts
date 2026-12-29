@@ -5,7 +5,7 @@ import { requireSupabase } from '../../shared/lib/supabase';
 
 interface GamePlayerRow {
   id: string;
-  games: { game_no: number; play_date: string; status: string };
+  games: { game_no: number; play_date: string; title: string; status: string };
 }
 
 interface PointsRow {
@@ -23,7 +23,7 @@ const historyApi = api.injectEndpoints({
         const client = requireSupabase();
         const joined = await client
           .from('game_players')
-          .select('id, games(game_no, play_date, status)')
+          .select('id, games(game_no, play_date, title, status)')
           .eq('player_id', playerId)
           .overrideTypes<GamePlayerRow[], { merge: false }>();
         if (joined.error) return { error: toAppError(joined.error) };
@@ -41,6 +41,7 @@ const historyApi = api.injectEndpoints({
             joined.data.map(({ id, games }) => ({
               gameNo: games.game_no,
               playDate: games.play_date,
+              title: games.title,
               isFinished: games.status === 'finished',
               rounds: points.data
                 .filter((row) => row.game_player_id === id)

@@ -8,6 +8,7 @@ const game = (
 ): PlayedGame => ({
   gameNo,
   playDate: `2026-12-${gameNo}`,
+  title: '',
   isFinished,
   rounds: rounds.map((points, index) => ({
     roundNo: index + 1,
