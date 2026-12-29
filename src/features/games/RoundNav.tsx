@@ -15,7 +15,7 @@ export function RoundNav({ current }: { current: number | 'summary' }) {
     { id: 'summary', label: '總積分', to: `${gamePath}/summary` },
   ];
   return (
-    <nav aria-label="輪次" className="mx-auto max-w-[1200px] px-4 pt-4 sm:px-6">
+    <nav aria-label="輪次" className="mx-auto max-w-[1200px] px-4 pt-2 sm:px-6">
       <ul className="flex flex-wrap gap-2">
         {items.map(({ id, label, to }) => (
           <li key={id}>

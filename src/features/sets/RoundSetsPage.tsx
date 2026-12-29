@@ -60,6 +60,7 @@ export function RoundSetsPage() {
       <PageHeader
         back={{ to: `/g/${group.slug}`, label: group.name }}
         title={`第 ${round.roundNo} 輪對戰`}
+        isCompact={isEditingLineup && !isFinished}
       />
       <RoundNav current={round.roundNo} />
       {isEditingLineup && !isFinished ? (

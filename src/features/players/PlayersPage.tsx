@@ -17,7 +17,13 @@ const EDIT_BUTTON = `${ROW_BUTTON} border border-line/40`;
 
 export function PlayersPage() {
   const group = useGroup();
-  const { data: players, error, isLoading, isFetching, refetch } = useGetPlayersQuery(group.id);
+  const {
+    data: players,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetPlayersQuery(group.id);
   const [addPlayer] = useAddPlayerMutation();
   const [updatePlayer, { error: updateError }] = useUpdatePlayerMutation();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -39,7 +45,11 @@ export function PlayersPage() {
 
   return (
     <>
-      <PageHeader back={{ to: `/g/${group.slug}`, label: group.name }} title="常用球員" />
+      <PageHeader
+        back={{ to: `/g/${group.slug}`, label: group.name }}
+        title="常用球員"
+        isCompact
+      />
       <main className="mx-auto grid max-w-[1000px] items-start gap-8 px-4 py-6 md:grid-cols-[320px_minmax(0,1fr)]">
         <section>
           <h2 className="mb-3 text-lg font-black">新增球員</h2>
@@ -48,7 +58,9 @@ export function PlayersPage() {
         <section>
           <h2 className="mb-3 text-lg font-black">名單 {active.length} 人</h2>
           {isLoading && <p role="status">載入中…</p>}
-          {error && <ErrorPanel error={error} onRetry={refetch} isRetrying={isFetching} />}
+          {error && (
+            <ErrorPanel error={error} onRetry={refetch} isRetrying={isFetching} />
+          )}
           {updateError && !editingId && <ErrorPanel error={updateError} />}
           {players && active.length === 0 && <p>還沒有球員，先新增常來的人。</p>}
           <ul className="flex flex-col gap-2">
@@ -98,7 +110,10 @@ export function PlayersPage() {
               </summary>
               <ul className="flex flex-col gap-2">
                 {removed.map((player) => (
-                  <li key={player.id} className="flex min-h-14 items-center gap-3 bg-panel px-4">
+                  <li
+                    key={player.id}
+                    className="flex min-h-14 items-center gap-3 bg-panel px-4"
+                  >
                     <GenderDot gender={player.gender} />
                     <span className="flex-1 break-all">{player.name}</span>
                     <button

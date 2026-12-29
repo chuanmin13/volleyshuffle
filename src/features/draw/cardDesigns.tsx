@@ -167,9 +167,10 @@ export const CARD_DESIGNS: { name: string; art: ReactNode }[] = [
   },
 ];
 
-/** 依種子挑三個不同的圖案；同一次抽籤重新整理後不會變。 */
-export function pickCardDesigns(seed: string): number[] {
+/** 依種子挑圖案，相鄰的不重複；同一次抽籤重新整理後不會變。 */
+export function pickCardDesigns(seed: string, count = 3): number[] {
   let hash = 0;
   for (const char of seed) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
-  return shuffle([...CARD_DESIGNS.keys()], createRandom(hash)).slice(0, 3);
+  const order = shuffle([...CARD_DESIGNS.keys()], createRandom(hash));
+  return Array.from({ length: count }, (_, index) => order[index % order.length]);
 }

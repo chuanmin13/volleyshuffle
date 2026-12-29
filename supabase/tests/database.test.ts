@@ -222,6 +222,83 @@ describe('刪除活動', () => {
   });
 });
 
+describe('個人抽', () => {
+  const draw = (round: string, slot: number, card: number, teams: number[]) =>
+    value<string>('select draw_slot($1, $2, $3, $4)', [round, slot, card, teams]);
+  const DRAW = 'select draw_slot($1, $2, $3, $4)';
+
+  /** 第 2 輪，1、2 號位綁定。teams 是目前 18 個位置的隊伍。 */
+  async function setupDraw() {
+    const { game, slots } = await setup();
+    await start(game, slots);
+    await playRound(1);
+    await draft(game, slots.map((s) => (s.slotNo <= 2 ? { ...s, bindGroup: 1 } : s)));
+    return { game, slots, round: await roundId(2), teams: slots.map((s) => s.draftTeam) };
+  }
+  const swap = (teams: number[], a: number, b: number) =>
+    teams.map((team, i) => (i === a - 1 ? teams[b - 1] : i === b - 1 ? teams[a - 1] : team));
+
+  it('綁定的人一起抽，其他人可以換到別隊，全部抽完才能確認', async () => {
+    const { round, teams: initial } = await setupDraw();
+    const label = await draw(round, 1, 2, initial);
+    expect(await rows('select slot_no, card_no from round_slots where card_no is not null order by 1'))
+      .toEqual([{ slot_no: 1, card_no: 2 }, { slot_no: 2, card_no: 2 }]);
+
+    const teams = swap(initial, 3, 9);
+    const drawn = new Map([[1, label], [2, label]]);
+    for (let slot = 3; slot <= 18; slot++) {
+      await expectError('DRAW_INCOMPLETE', 'select confirm_draw($1)', [round]);
+      drawn.set(slot, await draw(round, slot, slot, teams));
+    }
+    expect(drawn.get(9)).toBe(label);
+    expect(drawn.get(3)).not.toBe(label);
+    const saved = await rows<{ slot_no: number; label: string }>(
+      `select s.slot_no, t.label from round_slots s join round_teams t using (round_id, draft_team)
+       where s.round_id = $1 order by 1`,
+      [round],
+    );
+    expect(saved.map((row) => row.label)).toEqual(saved.map((row) => drawn.get(row.slot_no)));
+    await rows('select confirm_draw($1)', [round]);
+    await playRound(2);
+    await expectError('NOT_DRAWING', DRAW, [round, 3, 3, teams]);
+  });
+
+  it('已抽的人不能換隊或重抽，同一張卡不能抽兩次', async () => {
+    const { round, teams } = await setupDraw();
+    await draw(round, 3, 5, teams);
+    await expectError('DRAW_CHANGED', DRAW, [round, 3, 6, teams]);
+    await expectError('DRAW_CHANGED', DRAW, [round, 4, 5, teams]);
+    await expectError('DRAW_CHANGED', DRAW, [round, 4, 6, swap(teams, 3, 9)]);
+    await expectError('DRAW_CHANGED', DRAW, [round, 99, 6, teams]);
+    await expectError('INVALID_BINDING', DRAW, [round, 4, 6, swap(teams, 1, 9)]);
+    await expectError('INVALID_SLOTS', DRAW, [round, 4, 6, teams.map(() => 1)]);
+    await expectError('INVALID_SLOTS', DRAW, [round, 4, 6, null]);
+    await expectError('INVALID_SLOTS', DRAW, [round, 4, null, teams]);
+    // 綁定組的卡片編號獨立，可以和個人的重複
+    await draw(round, 2, 5, teams);
+  });
+
+  it('兩種方式不能混用，重抽後可以換方式', async () => {
+    const { game, slots, round, teams } = await setupDraw();
+    await rows('select draw_card($1, 1, 1)', [round]);
+    await expectError('DRAW_CHANGED', DRAW, [round, 3, 3, teams]);
+    await rows('select reset_draw($1)', [round]);
+    await draw(round, 3, 3, teams);
+    await expectError('TEAM_ALREADY_DRAWN', 'select draw_card($1, 1, 1)', [round]);
+    await expectError('DRAW_STARTED', 'select save_round_draft($1, $2::jsonb)', [game, JSON.stringify(slots)]);
+    await rows('select reset_draw($1)', [round]);
+    expect(await value('select count(card_no)::int from round_slots')).toBe(0);
+    for (const n of [1, 2, 3]) await rows('select draw_card($1, $2, $2)', [round, n]);
+    await rows('select confirm_draw($1)', [round]);
+  });
+
+  it('其他帳號不能抽', async () => {
+    const { round, teams } = await setupDraw();
+    await signIn(STRANGER);
+    await expectError('NOT_ALLOWED', DRAW, [round, 3, 3, teams]);
+  });
+});
+
 describe('副主揪', () => {
   const invite = (group: string) => value<string>('select create_invite($1)', [group]);
   const accept = (token: string) => value<string>('select accept_invite($1)', [token]);

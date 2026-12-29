@@ -31,6 +31,8 @@ export interface RoundSlot extends SlotInput {
   /** 當日姓名，沒有球員時為「補位」。 */
   name: string;
   gender: Gender | null;
+  /** 個人抽時抽到的卡片位置；還沒抽或整隊抽為 null。 */
+  drawnCard: number | null;
 }
 
 export interface RoundTeam {
@@ -68,6 +70,7 @@ interface RoundRow {
     round_slots: {
       slot_no: number;
       bind_group: number | null;
+      card_no: number | null;
       game_players: PlayerRow | null;
     }[];
   }[];
@@ -95,6 +98,7 @@ function toRoundSlot(
   slot: { slot_no: number; game_players: PlayerRow | null },
   draftTeam: number,
   bindGroup: number | null,
+  drawnCard: number | null = null,
 ): RoundSlot {
   return {
     slotNo: slot.slot_no,
@@ -103,6 +107,7 @@ function toRoundSlot(
     bindGroup,
     name: slot.game_players?.display_name ?? '補位',
     gender: slot.game_players?.gender ?? null,
+    drawnCard,
   };
 }
 
@@ -133,7 +138,7 @@ function toRound(row: RoundRow): Round {
         cardNo: team.card_no,
         slots: team.round_slots
           .toSorted((a, b) => a.slot_no - b.slot_no)
-          .map((slot) => toRoundSlot(slot, team.draft_team, slot.bind_group)),
+          .map((slot) => toRoundSlot(slot, team.draft_team, slot.bind_group, slot.card_no)),
       })),
   };
 }
@@ -215,7 +220,7 @@ const gamesApi = api.injectEndpoints({
           .select(
             `id, round_no, status,
              round_teams(draft_team, label, card_no,
-               round_slots(slot_no, bind_group, game_players(player_id, display_name, gender))),
+               round_slots(slot_no, bind_group, card_no, game_players(player_id, display_name, gender))),
              sets(set_no, home_score, away_score,
                set_slots(slot_no, draft_team, game_players(player_id, display_name, gender)))`,
           )
@@ -265,6 +270,55 @@ const gamesApi = api.injectEndpoints({
         }
       },
       invalidatesTags: ['Round'],
+    }),
+    /** 個人抽一張卡，同一綁定組一起抽。teams 是 18 個位置目前安排的隊伍。 */
+    drawSlot: build.mutation<
+      TeamLabel,
+      { gameId: string; roundId: string; slotNo: number; cardNo: number; teams: number[] }
+    >({
+      async queryFn({ roundId, slotNo, cardNo, teams }) {
+        const { data, error } = await requireSupabase().rpc('draw_slot', {
+          p_round: roundId,
+          p_slot: slotNo,
+          p_card: cardNo,
+          p_teams: teams,
+        });
+        return error ? { error: toAppError(error) } : { data: data as TeamLabel };
+      },
+      async onQueryStarted(
+        { gameId, roundId, slotNo, cardNo, teams },
+        { dispatch, queryFulfilled },
+      ) {
+        try {
+          const { data: label } = await queryFulfilled;
+          dispatch(
+            gamesApi.util.updateQueryData('getRounds', gameId, (rounds) => {
+              const round = rounds.find((item) => item.id === roundId);
+              const slots = round?.teams.flatMap((team) => team.slots);
+              const drawn = slots?.find((slot) => slot.slotNo === slotNo);
+              if (!round || !slots || !drawn) return;
+              const isDrawn = (slot: RoundSlot) =>
+                slot === drawn ||
+                (drawn.bindGroup !== null && slot.bindGroup === drawn.bindGroup);
+              const next = slots
+                .toSorted((a, b) => a.slotNo - b.slotNo)
+                .map((slot) => ({
+                  ...slot,
+                  draftTeam: teams[slot.slotNo - 1],
+                  drawnCard: isDrawn(slot) ? cardNo : slot.drawnCard,
+                }));
+              for (const team of round.teams) {
+                team.slots = next.filter((slot) => slot.draftTeam === team.draftTeam);
+                if (team.draftTeam === teams[slotNo - 1]) team.label = label;
+              }
+            }),
+          );
+        } catch {
+          // 錯誤由呼叫的畫面顯示
+        }
+      },
+      // 成功時已直接更新畫面，連續抽 18 次不必每次重讀；失敗才重新讀取。
+      invalidatesTags: (_result, error) => (error ? ['Round'] : []),
     }),
     /** 清掉已抽到的字母，名單不變。確認隊伍後不能使用。 */
     resetDraw: build.mutation<null, string>({
@@ -385,6 +439,7 @@ export const {
   useGetRoundsQuery,
   useSaveRoundDraftMutation,
   useDrawCardMutation,
+  useDrawSlotMutation,
   useResetDrawMutation,
   useConfirmDrawMutation,
   useSaveRoundLineupMutation,
