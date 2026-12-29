@@ -68,7 +68,8 @@ const playersApi = api.injectEndpoints({
           .eq('id', id);
         return error ? { error: toPlayerError(error) } : { data: null };
       },
-      invalidatesTags: ['Player'],
+      // 活動裡的姓名和性別會一起更新
+      invalidatesTags: ['Player', 'Round'],
     }),
   }),
 });

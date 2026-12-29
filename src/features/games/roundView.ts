@@ -38,7 +38,7 @@ export function toPlayedRounds(rounds: Round[]): PlayedRound[] {
     }));
 }
 
-/** 這次活動出現過的球員，姓名以當日為準。 */
+/** 這次活動出現過的球員。 */
 export function getGamePlayers(rounds: Round[]): Map<string, { name: string; gender: Gender }> {
   const players = new Map<string, { name: string; gender: Gender }>();
   const slots = rounds.flatMap((round) => [

@@ -198,6 +198,40 @@ describe('建立場與活動', () => {
   });
 });
 
+describe('球員改名', () => {
+  it('過去和進行中的活動一起更新姓名和性別，其他人和積分不變', async () => {
+    const { group, game, players, slots } = await setup();
+    await start(game, slots);
+    await playRound(1);
+    await rows('select finish_game($1)', [game]);
+    await rows("select create_game($1, '2026-12-29')", [group]);
+    const next = await value<string>('select id from games where game_no = 2');
+    await start(next, slots);
+    const points = () => rows('select round_no, points from game_player_points order by game_player_id, round_no');
+    const before = await points();
+
+    await rows("update players set name = '新名字', gender = 'F' where id = $1", [players[5]]);
+    expect(
+      await rows('select display_name, gender from game_players where player_id = $1', [players[5]]),
+    ).toEqual([
+      { display_name: '新名字', gender: 'F' },
+      { display_name: '新名字', gender: 'F' },
+    ]);
+    expect(await value("select count(*)::int from game_players where display_name = '新名字'")).toBe(2);
+    expect(await points()).toEqual(before);
+  });
+
+  it('其他場的人不能改名', async () => {
+    const { game, players, slots } = await setup();
+    await start(game, slots);
+    await signIn(STRANGER);
+    await rows("update players set name = 'x' where id = $1", [players[0]]);
+    await signIn(OWNER);
+    expect(await value("select count(*)::int from game_players where display_name = 'x'")).toBe(0);
+    await expectError('permission denied', "update game_players set display_name = 'x'");
+  });
+});
+
 describe('刪除活動', () => {
   it('只能刪除已結束的活動，紀錄一起刪除，常用球員和其他活動保留', async () => {
     const { group, game, slots } = await setup();
@@ -539,12 +573,5 @@ describe('完整的一天', () => {
       await draft(game, slots);
       await expectError('ROUND_NOT_STARTED', sql, [await roundId(2), JSON.stringify(slots)]);
     });
-  });
-
-  it('球員改名不影響已保存的當日姓名', async () => {
-    const { game, slots, players } = await setup();
-    await start(game, slots);
-    await rows("update players set name = '新名字' where id = $1", [players[0]]);
-    expect(await value('select display_name from game_players where player_id = $1', [players[0]])).toBe('球員0');
   });
 });

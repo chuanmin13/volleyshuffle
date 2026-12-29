@@ -83,7 +83,7 @@ function PrepareRound({ roundNo, source }: PrepareRoundProps) {
 
   const previous = rounds.filter((round) => round.roundNo < roundNo);
   const gamePath = `/g/${group.slug}/${game.gameNo}`;
-  // 當日姓名優先，還沒上場的人用球員名冊的姓名。
+  // 還沒上場的人不在活動紀錄裡，從球員名冊找。
   const people = new Map<string, { name: string; gender: Gender }>([
     ...groupPlayers.map((player) => [player.id, player] as const),
     ...getGamePlayers(rounds),

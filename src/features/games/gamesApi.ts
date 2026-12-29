@@ -28,7 +28,7 @@ interface GameRow {
 }
 
 export interface RoundSlot extends SlotInput {
-  /** 當日姓名，沒有球員時為「補位」。 */
+  /** 球員姓名，沒有球員時為「補位」。 */
   name: string;
   gender: Gender | null;
   /** 個人抽時抽到的卡片位置；還沒抽或整隊抽為 null。 */
