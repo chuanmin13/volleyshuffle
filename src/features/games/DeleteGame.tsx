@@ -42,7 +42,7 @@ export function DeleteGame() {
             <span>#{game.gameNo}</span>
             <span>{formatDate(game.playDate)}</span>
           </p>
-          <p>名單、比分和積分都會刪除，無法復原。常用球員會保留。</p>
+          <p>名單、比分和積分都會刪除，無法復原。球員名冊不受影響。</p>
           {error && <ErrorPanel error={error} />}
         </ConfirmDialog>
       )}

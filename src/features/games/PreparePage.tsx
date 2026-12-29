@@ -83,7 +83,7 @@ function PrepareRound({ roundNo, source }: PrepareRoundProps) {
 
   const previous = rounds.filter((round) => round.roundNo < roundNo);
   const gamePath = `/g/${group.slug}/${game.gameNo}`;
-  // 當日姓名優先，還沒上場的人用常用球員的姓名。
+  // 當日姓名優先，還沒上場的人用球員名冊的姓名。
   const people = new Map<string, { name: string; gender: Gender }>([
     ...groupPlayers.map((player) => [player.id, player] as const),
     ...getGamePlayers(rounds),
@@ -94,7 +94,7 @@ function PrepareRound({ roundNo, source }: PrepareRoundProps) {
     gender: people.get(id)?.gender ?? ('M' as const),
   }));
   const available = groupPlayers.filter(
-    (player) => player.isActive && !draft.playerIds.includes(player.id),
+    (player) => !draft.playerIds.includes(player.id),
   );
   const bound = new Set(draft.bindings.flat());
   const vacancies = TOTAL_SLOTS - draft.playerIds.length;

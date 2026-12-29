@@ -15,6 +15,7 @@ import { GroupsPage } from '../features/groups/GroupsPage';
 import { InvitePage } from '../features/groups/InvitePage';
 import { MembersPage } from '../features/groups/MembersPage';
 import { NewGroupPage } from '../features/groups/NewGroupPage';
+import { PlayerPage } from '../features/players/PlayerPage';
 import { PlayersPage } from '../features/players/PlayersPage';
 import { RoundSetsPage } from '../features/sets/RoundSetsPage';
 import { NotFoundPage } from '../shared/ui/NotFoundPage';
@@ -34,6 +35,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <GroupHomePage /> },
           { path: 'players', element: <PlayersPage /> },
+          { path: 'players/:playerId', element: <PlayerPage /> },
           { path: 'settings', element: <MembersPage /> },
           {
             path: ':gameNo',

@@ -21,7 +21,6 @@ export function GroupHomePage() {
 
   const openGame = games?.find((game) => game.status !== 'finished');
   const finished = games?.filter((game) => game.status === 'finished') ?? [];
-  const activePlayers = players?.filter((player) => player.isActive).length;
 
   async function handleCreate(event: SubmitEvent) {
     event.preventDefault();
@@ -71,7 +70,7 @@ export function GroupHomePage() {
           </form>
         )}
         <ButtonLink to={`/g/${group.slug}/players`} variant="secondary">
-          常用球員{activePlayers === undefined ? '' : `（${activePlayers} 人）`}
+          球員名冊{players && `（${players.length} 人）`}
         </ButtonLink>
         <ButtonLink to={`/g/${group.slug}/settings`} variant="secondary" className="-mt-3">
           管理成員

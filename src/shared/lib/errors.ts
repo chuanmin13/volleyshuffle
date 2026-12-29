@@ -7,7 +7,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_SLUG: '網址 ID 只能用 3 到 30 個小寫英文、數字或連字號',
   SLUG_TAKEN: '這個網址 ID 已經有人使用，請換一個',
   GROUP_LIMIT: '每個帳號最多建立 5 個場',
-  PLAYER_EXISTS: '已經有同名的球員，請換個名字或加上暱稱（也可能在已移出的名單裡）',
+  PLAYER_EXISTS: '已經有同名的球員，請換個名字或加上暱稱',
   GAME_IN_PROGRESS: '已經有進行中的活動，請重新整理',
   WRONG_GAME_STATUS: '活動狀態已經改變，請重新整理',
   INVALID_SLOTS: '名單有問題，請檢查後再試一次',

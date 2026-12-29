@@ -4,7 +4,7 @@ import type { Gender } from '../../domain/types';
 export function GenderDot({ gender }: { gender: Gender }) {
   return (
     <span
-      className={`inline-block size-3 shrink-0 rounded-full ${gender === 'F' ? 'bg-pink' : 'bg-sky'}`}
+      className={`inline-block size-2 shrink-0 rounded-full ${gender === 'F' ? 'bg-pink' : 'bg-sky'}`}
     >
       <span className="sr-only">{gender === 'F' ? '女，' : '男，'}</span>
     </span>

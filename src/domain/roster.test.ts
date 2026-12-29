@@ -3,8 +3,10 @@ import {
   addPlayer,
   countPlayers,
   EMPTY_ROSTER,
+  fillLastTeam,
   getOpenTeam,
   keepKnownPlayers,
+  parsePicked,
   parseRoster,
   removePlayer,
   toSlots,
@@ -28,6 +30,23 @@ describe('第一輪名單', () => {
     expect(getOpenTeam(roster, 'A')).toBe('B');
     expect(getOpenTeam(roster, 'C')).toBe('B');
     expect(getOpenTeam({ A: six('a'), B: six('b'), C: six('c') }, 'C')).toBe('C');
+  });
+
+  it('兩隊排滿後，剩下的人依選取順序帶入最後一隊', () => {
+    const picked = [...six('a'), ...six('b'), ...six('c')];
+    const roster: RosterDraft = { A: six('a'), B: six('b'), C: [] };
+    expect(fillLastTeam(roster, picked).C).toEqual(six('c'));
+    expect(fillLastTeam(roster, picked.slice(0, 17)).C).toEqual(six('c').slice(0, 5));
+    expect(fillLastTeam({ A: ['a0'], B: six('b'), C: six('c') }, picked).A).toEqual(six('a'));
+    const two: RosterDraft = { A: six('a'), B: six('b').slice(1), C: [] };
+    expect(fillLastTeam(two, picked)).toBe(two);
+  });
+
+  it('讀回選取的球員時略過壞掉或重複的資料，最多 18 人', () => {
+    expect(parsePicked(null)).toBeNull();
+    expect(parsePicked('{oops')).toBeNull();
+    expect(parsePicked('["x","x",3,"y"]')).toEqual(['x', 'y']);
+    expect(parsePicked(JSON.stringify(Array.from({ length: 20 }, (_, i) => `p${i}`)))).toHaveLength(18);
   });
 
   it('17 人時產生 18 個位置，缺的是補位', () => {
