@@ -10,6 +10,8 @@ export interface Game {
   id: string;
   gameNo: number;
   playDate: string;
+  /** 選填的文字，顯示在日期後面；沒有為空字串。 */
+  title: string;
   status: 'setup' | 'active' | 'finished';
   settings: BalanceSettings;
   /** 最新一輪，還沒開打為 null。 */
@@ -22,6 +24,7 @@ interface GameRow {
   id: string;
   game_no: number;
   play_date: string;
+  title: string;
   status: Game['status'];
   settings: Partial<BalanceSettings>;
   rounds: { round_no: number; status: RoundStatus }[];
@@ -88,6 +91,7 @@ function toGame(row: GameRow): Game {
     id: row.id,
     gameNo: row.game_no,
     playDate: row.play_date,
+    title: row.title,
     status: row.status,
     settings: { ...DEFAULT_SETTINGS, ...row.settings },
     lastRound: last ? { roundNo: last.round_no, status: last.status } : null,
@@ -160,7 +164,7 @@ const gamesApi = api.injectEndpoints({
       async queryFn(groupId) {
         const { data, error } = await requireSupabase()
           .from('games')
-          .select('id, game_no, play_date, status, settings, rounds(round_no, status)')
+          .select('id, game_no, play_date, title, status, settings, rounds(round_no, status)')
           .eq('group_id', groupId)
           .order('game_no', { ascending: false })
           .overrideTypes<GameRow[], { merge: false }>();
@@ -169,11 +173,12 @@ const gamesApi = api.injectEndpoints({
       },
       providesTags: ['Game'],
     }),
-    createGame: build.mutation<number, { groupId: string; date: string }>({
-      async queryFn({ groupId, date }) {
+    createGame: build.mutation<number, { groupId: string; date: string; title: string }>({
+      async queryFn({ groupId, date, title }) {
         const { data, error } = await requireSupabase().rpc('create_game', {
           p_group: groupId,
           p_date: date,
+          p_title: title.trim(),
         });
         return error ? { error: toAppError(error) } : { data: data as number };
       },

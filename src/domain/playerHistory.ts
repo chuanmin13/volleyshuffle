@@ -1,6 +1,7 @@
 export interface PlayedGame {
   gameNo: number;
   playDate: string;
+  title: string;
   isFinished: boolean;
   /** 只含有打到的輪次。 */
   rounds: { roundNo: number; points: number; setsPlayed: number }[];
@@ -9,6 +10,7 @@ export interface PlayedGame {
 export interface GameRecord {
   gameNo: number;
   playDate: string;
+  title: string;
   isFinished: boolean;
   /** 依輪次排列，沒有出賽為 null。 */
   byRound: (number | null)[];
@@ -26,12 +28,13 @@ export interface PlayerHistory {
 
 export function getPlayerHistory(games: PlayedGame[]): PlayerHistory {
   const records = games
-    .map(({ gameNo, playDate, isFinished, rounds }): GameRecord => {
+    .map(({ gameNo, playDate, title, isFinished, rounds }): GameRecord => {
       const played = rounds.filter((round) => round.setsPlayed > 0);
       const last = Math.max(0, ...played.map((round) => round.roundNo));
       return {
         gameNo,
         playDate,
+        title,
         isFinished,
         byRound: Array.from(
           { length: last },

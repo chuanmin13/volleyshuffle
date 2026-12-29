@@ -64,6 +64,11 @@
     outline: 3px solid var(--color-line);
     outline-offset: 3px;
   }
+
+  /* 輸入框上下都有文字，外框貼齊才不會蓋到。 */
+  input:focus-visible {
+    outline-offset: 0;
+  }
 }
 
 @utility checker {

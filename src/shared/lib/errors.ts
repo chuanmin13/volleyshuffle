@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   PLAYER_EXISTS: '已經有同名的球員，請換個名字或加上暱稱',
   GAME_IN_PROGRESS: '已經有進行中的活動，請重新整理',
   WRONG_GAME_STATUS: '活動狀態已經改變，請重新整理',
+  INVALID_TITLE: '活動文字最多 20 個字',
   INVALID_SLOTS: '名單有問題，請檢查後再試一次',
   PLAYER_NOT_IN_GROUP: '名單裡有不屬於這個場的球員，請重新整理',
   INVALID_SCORE: '比分必須是 0 以上的整數，而且不能相同',

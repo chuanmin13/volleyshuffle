@@ -6,6 +6,7 @@ import { RequireAuth } from '../features/auth/RequireAuth';
 import { DrawPage } from '../features/draw/DrawPage';
 import { GameEntry } from '../features/games/GameEntry';
 import { GameLayout } from '../features/games/GameLayout';
+import { HistoryPage } from '../features/games/HistoryPage';
 import { PreparePage } from '../features/games/PreparePage';
 import { SetupPage } from '../features/games/SetupPage';
 import { SummaryPage } from '../features/games/SummaryPage';
@@ -34,6 +35,7 @@ const router = createBrowserRouter([
         element: <GroupLayout />,
         children: [
           { index: true, element: <GroupHomePage /> },
+          { path: 'history', element: <HistoryPage /> },
           { path: 'players', element: <PlayersPage /> },
           { path: 'players/:playerId', element: <PlayerPage /> },
           { path: 'settings', element: <MembersPage /> },

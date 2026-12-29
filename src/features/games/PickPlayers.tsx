@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { getGameName } from '../../domain/gameName';
 import { searchPlayers } from '../../domain/player';
 import { TOTAL_SLOTS } from '../../domain/roster';
-import { formatDate } from '../../shared/lib/date';
 import { Button } from '../../shared/ui/Button';
 import { ConfirmPanel } from '../../shared/ui/ConfirmPanel';
 import { ErrorPanel } from '../../shared/ui/ErrorPanel';
@@ -88,7 +88,7 @@ export function PickPlayers({
   return (
     <main className="mx-auto flex max-w-[1000px] flex-col gap-5 px-4 pt-4 sm:px-6">
       <p className="text-[15px]">
-        第 {game.gameNo} 次活動，{formatDate(game.playDate)}。
+        第 {game.gameNo} 次活動，{getGameName(game)}。
       </p>
       {players.length > 0 && (
         <TextField

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { formatDate } from '../../shared/lib/date';
+import { getGameName } from '../../domain/gameName';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { ErrorPanel } from '../../shared/ui/ErrorPanel';
 import { useDeleteGameMutation } from './gamesApi';
@@ -40,7 +40,7 @@ export function DeleteGame() {
         >
           <p className="flex gap-3 font-bold">
             <span>#{game.gameNo}</span>
-            <span>{formatDate(game.playDate)}</span>
+            <span className="min-w-0 break-words">{getGameName(game)}</span>
           </p>
           <p>名單、比分和積分都會刪除，無法復原。球員名冊不受影響。</p>
           {error && <ErrorPanel error={error} />}
