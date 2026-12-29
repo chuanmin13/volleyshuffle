@@ -628,4 +628,4 @@ type BalanceResult =
 - 18 人或三隊以外的賽制
 - 跨活動的累積排行
 - Supabase Realtime：把球員頁的「每 10 秒更新」改成「有變動就立刻更新」。現場試用覺得太慢再做
-- PWA 完整離線模式
+- PWA 完整離線模式。目前只做安裝設定（`public/manifest.webmanifest` 和圖示），加到主畫面後全螢幕開啟；沒有 service worker，避免停在舊版
