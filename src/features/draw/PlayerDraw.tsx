@@ -91,7 +91,7 @@ export function PlayerDraw({ round }: { round: Round }) {
   return (
     <>
       {drawState.error && <ErrorPanel error={drawState.error} />}
-      <div className="flex items-start justify-between gap-3">
+      <div className="mx-auto flex w-full max-w-2xl items-start justify-between gap-3">
         <p aria-live="polite" className="text-[15px] leading-6">
           {last && (
             <>
