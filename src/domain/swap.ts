@@ -21,7 +21,7 @@ export function swapSlots<T extends SlotInput>(slots: T[], a: number, b: number)
 export function replaceSlot<T extends SlotInput>(
   slots: T[],
   slotNo: number,
-  person: Omit<T, keyof SlotInput> & { playerId: string | null },
+  person: Partial<Omit<T, keyof SlotInput>> & { playerId: string | null },
 ): T[] {
   return slots.map((slot) =>
     slot.slotNo === slotNo ? { ...slot, ...person, bindGroup: null } : slot,

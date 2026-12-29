@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 
+/* 註冊成數字才能做動畫，見 HeaderFrame。 */
+@property --header {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 @theme {
   --color-ink: #141312;
   --color-panel: #2b2927;
@@ -14,10 +21,17 @@
   --font-sans: 'Noto Sans TC', system-ui, sans-serif;
   --font-display: 'Bowlby One', 'Arial Black', 'Noto Sans TC', sans-serif;
   --animate-flip: flip 0.22s ease-out;
+  --animate-fade-in: fade-in 0.32s ease-out;
 
   @keyframes flip {
     from {
       transform: scaleX(0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
     }
   }
 }
@@ -33,6 +47,13 @@
     color: var(--color-line);
     font-family: var(--font-sans);
     font-weight: 500;
+  }
+
+  /* 換頁時內容淡入，頁首和輪次按鈕保持不動。 */
+  @media (prefers-reduced-motion: no-preference) {
+    main {
+      animation: var(--animate-fade-in);
+    }
   }
 
   button {

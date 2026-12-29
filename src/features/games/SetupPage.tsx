@@ -136,10 +136,11 @@ export function SetupPage() {
 
   return (
     <>
-      <PageHeader back={{ to: base, label: group.name }} title="第一輪名單" />
+      <PageHeader back={{ to: base, label: group.name }} title="第一輪名單" isCompact />
       <main className="mx-auto flex max-w-[1000px] flex-col gap-6 px-4 py-4 sm:px-6">
         <p className="text-[15px]">
-          第 {game.gameNo} 次活動，{formatDate(game.playDate)}。依到場順序點名字，排進選取的隊伍。
+          第 {game.gameNo} 次活動，{formatDate(game.playDate)}
+          。依到場順序點名字，排進選取的隊伍。
         </p>
 
         <section aria-label="隊伍">
@@ -173,7 +174,10 @@ export function SetupPage() {
                 {Array.from({ length: TEAM_SIZE }, (_, index) => {
                   const player = byId.get(roster[label][index]);
                   return (
-                    <li key={index} className="flex min-h-11 bg-ink text-[15px] font-bold">
+                    <li
+                      key={index}
+                      className="flex min-h-11 bg-ink text-[15px] font-bold"
+                    >
                       {player ? (
                         <button
                           type="button"
@@ -217,7 +221,9 @@ export function SetupPage() {
             players={others}
             onPick={assign}
           />
-          {search && available.length === 0 && <p>找不到「{search}」，可以在下面新增。</p>}
+          {search && available.length === 0 && (
+            <p>找不到「{search}」，可以在下面新增。</p>
+          )}
           <details className="bg-panel px-4" open={active.length === 0 || undefined}>
             <summary className="min-h-13 cursor-pointer py-3 font-bold">新增球員</summary>
             <div className="pb-4">

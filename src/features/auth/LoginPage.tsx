@@ -32,9 +32,9 @@ export function LoginPage() {
   }
 
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <PageHeader eyebrow="排球三隊分隊、抽籤、計分" title="VolleyShuffle" />
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-6">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
         <p>主揪登入後，可以建立自己的 play 場並管理每次活動。</p>
         {supabase ? (
           <Button onClick={handleLogin} disabled={isRedirecting}>
@@ -51,6 +51,7 @@ export function LoginPage() {
           </p>
         )}
       </main>
-    </>
+      <footer className="py-6 text-center text-[13px] text-gray-400">© CM</footer>
+    </div>
   );
 }
