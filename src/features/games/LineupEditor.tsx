@@ -54,7 +54,7 @@ export function LineupEditor({
   const picked = slots.find((slot) => slot.slotNo === pickedNo);
   const inLineup = new Set(slots.map((slot) => slot.playerId));
   const available = players.filter(
-    (player) => player.isActive && !inLineup.has(player.id),
+    (player) => !inLineup.has(player.id),
   );
   const released = [...getBrokenBindings(slots), ...getLoneBindings(slots)];
   const releasedNames = initial

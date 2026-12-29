@@ -7,21 +7,22 @@ export interface Player {
   id: string;
   name: string;
   gender: Gender;
-  isActive: boolean;
 }
 
 export type PlayerInput = Pick<Player, 'name' | 'gender'>;
 
-const COLUMNS = 'id, name, gender, isActive:is_active';
+const COLUMNS = 'id, name, gender';
 const UNIQUE_VIOLATION = '23505';
 
 function toPlayerError(error: { code: string; message: string }) {
-  return toAppError(error.code === UNIQUE_VIOLATION ? { message: 'PLAYER_EXISTS' } : error);
+  return toAppError(
+    error.code === UNIQUE_VIOLATION ? { message: 'PLAYER_EXISTS' } : error,
+  );
 }
 
 const playersApi = api.injectEndpoints({
   endpoints: (build) => ({
-    /** 包含已移出的球員，由畫面依 isActive 篩選。 */
+    /** 這個場的球員名冊，依姓名排列。 */
     getPlayers: build.query<Player[], string>({
       async queryFn(groupId) {
         const { data, error } = await requireSupabase()
@@ -60,10 +61,10 @@ const playersApi = api.injectEndpoints({
       invalidatesTags: (_result, error) => (error ? [] : ['Player']),
     }),
     updatePlayer: build.mutation<null, Player>({
-      async queryFn({ id, name, gender, isActive }) {
+      async queryFn({ id, name, gender }) {
         const { error } = await requireSupabase()
           .from('players')
-          .update({ name: name.trim(), gender, is_active: isActive })
+          .update({ name: name.trim(), gender })
           .eq('id', id);
         return error ? { error: toPlayerError(error) } : { data: null };
       },
@@ -72,4 +73,5 @@ const playersApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetPlayersQuery, useAddPlayerMutation, useUpdatePlayerMutation } = playersApi;
+export const { useGetPlayersQuery, useAddPlayerMutation, useUpdatePlayerMutation } =
+  playersApi;

@@ -33,7 +33,8 @@ export function addPlayer(
   label: TeamLabel,
   playerId: string,
 ): RosterDraft {
-  if (roster[label].includes(playerId) || roster[label].length >= TEAM_SIZE) return roster;
+  if (roster[label].includes(playerId) || roster[label].length >= TEAM_SIZE)
+    return roster;
   const next = removePlayer(roster, playerId);
   return { ...next, [label]: [...next[label], playerId] };
 }
@@ -45,7 +46,28 @@ export function getOpenTeam(roster: RosterDraft, current: TeamLabel): TeamLabel 
   return order.find((label) => roster[label].length < TEAM_SIZE) ?? current;
 }
 
-/** 移除已不在常用球員裡的 ID，用於讀回先前的草稿。 */
+/** 只剩一隊沒滿時，把還沒排的人依序帶入那一隊。 */
+export function fillLastTeam(roster: RosterDraft, playerIds: string[]): RosterDraft {
+  const open = LABELS.filter((label) => roster[label].length < TEAM_SIZE);
+  if (open.length !== 1) return roster;
+  const assigned = new Set(LABELS.flatMap((label) => roster[label]));
+  const rest = playerIds.filter((id) => !assigned.has(id));
+  return { ...roster, [open[0]]: [...roster[open[0]], ...rest].slice(0, TEAM_SIZE) };
+}
+
+/** 讀回這次要打球的人，依選取順序；還沒選過為 null。 */
+export function parsePicked(text: string | null): string[] | null {
+  try {
+    const value: unknown = JSON.parse(text ?? 'null');
+    if (!Array.isArray(value)) return null;
+    const ids = value.filter((id): id is string => typeof id === 'string');
+    return [...new Set(ids)].slice(0, TOTAL_SLOTS);
+  } catch {
+    return null;
+  }
+}
+
+/** 移除這次沒有選到的 ID，用於讀回草稿或改選球員之後。 */
 export function keepKnownPlayers(roster: RosterDraft, known: Set<string>): RosterDraft {
   const keep = (label: TeamLabel) => roster[label].filter((id) => known.has(id));
   return { A: keep('A'), B: keep('B'), C: keep('C') };
