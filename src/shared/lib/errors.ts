@@ -8,6 +8,8 @@ const MESSAGES: Record<string, string> = {
   SLUG_TAKEN: '這個網址 ID 已經有人使用，請換一個',
   GROUP_LIMIT: '每個帳號最多建立 5 個場',
   PLAYER_EXISTS: '已經有同名的球員，請換個名字或加上暱稱',
+  PLAYER_LIMIT: '每個場最多 100 位球員',
+  GAME_LIMIT: '每個場最多 100 場活動，請先刪除不需要的活動',
   GAME_IN_PROGRESS: '已經有進行中的活動，請重新整理',
   WRONG_GAME_STATUS: '活動狀態已經改變，請重新整理',
   INVALID_TITLE: '活動文字最多 20 個字',

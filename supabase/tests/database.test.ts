@@ -243,6 +243,61 @@ describe('活動名稱', () => {
       { play_date: '2027-01-03', title: '新年場' },
     ]);
   });
+
+  it('日期只接受 2000 到 2099 年，不能是 infinity', async () => {
+    const { group, game } = await setup();
+    await rows('select cancel_game($1)', [game]);
+    for (const date of ['infinity', '-infinity', '10000-01-01', '2100-01-01', '1999-12-31']) {
+      await expectError('games_play_date_check', 'select create_game($1, $2)', [group, date]);
+    }
+    expect(await rows('select id from games')).toEqual([]);
+    for (const date of ['2000-01-01', '2099-12-31']) {
+      await rows('select create_game($1, $2)', [group, date]);
+      expect(await value('select play_date::text from games')).toBe(date);
+      await rows('select cancel_game((select id from games))');
+    }
+  });
+});
+
+describe('數量上限', () => {
+  const ADD_PLAYERS = `insert into players (group_id, name, gender)
+    select $1, '新' || i, 'M' from generate_series(1, $2::int) as i`;
+
+  it('球員姓名 1 到 12 個字，新增和改名都檢查，不能用空白繞過', async () => {
+    const { group, players } = await setup();
+    const add = "insert into players (group_id, name, gender) values ($1, $2, 'M')";
+    await rows(add, [group, '一二三四五六七八九十甲乙']);
+    for (const name of ['', '一二三四五六七八九十甲乙丙', `a${' '.repeat(12)}`]) {
+      await expectError('players_name_check', add, [group, name]);
+      await expectError('players_name_check', 'update players set name = $2 where id = $1', [players[0], name]);
+    }
+  });
+
+  it('每個場最多 100 位球員，批次新增也不能超過，其他場不受影響', async () => {
+    const { group, players } = await setup();
+    await expectError('PLAYER_LIMIT', ADD_PLAYERS, [group, 83]);
+    await rows(ADD_PLAYERS, [group, 82]);
+    await expectError('PLAYER_LIMIT', "insert into players (group_id, name, gender) values ($1, '多的', 'M')", [group]);
+    await rows("update players set name = '改名' where id = $1", [players[0]]);
+
+    await rows("select create_group('週日場', 'sunday')");
+    const other = await value<string>("select id from groups where slug = 'sunday'");
+    await rows(ADD_PLAYERS, [other, 1]);
+    expect(await value('select count(*)::int from players where group_id = $1', [group])).toBe(100);
+  });
+
+  it('每個場最多 100 場活動，刪除後可以再建立', async () => {
+    const { group, game } = await setup();
+    await rows('select cancel_game($1)', [game]);
+    await db.exec('reset role');
+    await rows(`insert into games (group_id, game_no, play_date, status)
+      select $1, i, '2026-12-28', 'finished' from generate_series(1, 100) as i`, [group]);
+    await signIn(OWNER);
+    const create = "select create_game($1, '2026-12-29')";
+    await expectError('GAME_LIMIT', create, [group]);
+    await rows('select delete_game(id) from games where game_no = 1');
+    expect(await value(create, [group])).toBe(101);
+  });
 });
 
 describe('刪除活動', () => {
@@ -323,6 +378,17 @@ describe('個人抽', () => {
     await expectError('INVALID_SLOTS', DRAW, [round, 4, null, teams]);
     // 綁定組的卡片編號獨立，可以和個人的重複
     await draw(round, 2, 5, teams);
+  });
+
+  it('隊伍陣列必須是一維、從 1 開始，否則不改動名單', async () => {
+    const { round, teams } = await setupDraw();
+    const LINEUP = 'select slot_no, draft_team, card_no from round_slots where round_id = $1 order by 1';
+    const before = await rows(LINEUP, [round]);
+    const list = teams.join(',');
+    for (const array of [`[10:27]={${list}}`, `[0:17]={${list}}`, `{${teams.map((t) => `{${t}}`).join(',')}}`]) {
+      await expectError('INVALID_SLOTS', `select draw_slot($1, 3, 3, '${array}'::int[])`, [round]);
+    }
+    expect(await rows(LINEUP, [round])).toEqual(before);
   });
 
   it('兩種方式不能混用，重抽後可以換方式', async () => {
@@ -413,6 +479,59 @@ describe('副主揪', () => {
     await rows('select remove_editor($1, $2)', [group, STRANGER]);
     await rows('select remove_editor($1, $2)', [group, OWNER]);
     expect((await list()).map((member) => member.name)).toEqual(['主揪']);
+  });
+
+  /** 小幫手是週五場的副主揪，同時擁有自己的場。回傳自己的場。 */
+  async function setupTwoGroups(group: string) {
+    const token = await invite(group);
+    await signIn(STRANGER);
+    await accept(token);
+    await rows("select create_group('週六場', 'saturday')");
+    return value<string>("select id from groups where slug = 'saturday'");
+  }
+
+  it('同時管理兩個場的人不能把球員搬到另一個場', async () => {
+    const { group, players } = await setup();
+    const other = await setupTwoGroups(group);
+
+    await expectError('permission denied', 'update players set group_id = $1 where group_id = $2', [other, group]);
+    await expectError(
+      'permission denied',
+      `insert into players (id, group_id, name, gender) values ($1, $2, 'x', 'M')
+       on conflict (id) do update set group_id = excluded.group_id`,
+      [players[0], other],
+    );
+    expect(await value('select count(*)::int from players where group_id = $1', [group])).toBe(18);
+
+    // 兩個場都仍然可以新增球員、改姓名和性別
+    for (const id of [group, other]) {
+      const player = await value<string>(
+        "insert into players (group_id, name, gender) values ($1, '新球員', 'M') returning id",
+        [id],
+      );
+      await rows("update players set name = '改名', gender = 'F' where id = $1", [player]);
+      expect(await rows('select group_id, name, gender from players where id = $1', [player])).toEqual([
+        { group_id: id, name: '改名', gender: 'F' },
+      ]);
+    }
+  });
+
+  it('之前被搬到別的場的球員改名時，不會改到原本場的活動', async () => {
+    const { group, game, players, slots } = await setup();
+    await start(game, slots);
+    const other = await setupTwoGroups(group);
+    // 重現加上欄位權限之前就已經被搬走的球員
+    await db.exec(`reset role; update public.players set group_id = '${other}' where id = '${players[5]}';`);
+    await signIn(OWNER);
+    await rows('select remove_editor($1, $2)', [group, STRANGER]);
+
+    await signIn(STRANGER);
+    await rows("update players set name = 'x', gender = 'F' where id = $1", [players[5]]);
+    expect(await value('select name from players where id = $1', [players[5]])).toBe('x');
+    await signIn(OWNER);
+    expect(
+      await rows('select display_name, gender from game_players where player_id = $1', [players[5]]),
+    ).toEqual([{ display_name: '球員5', gender: 'M' }]);
   });
 });
 
